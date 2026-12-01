@@ -1,12 +1,12 @@
 {
-  "name": "CIFRANETOR",
+  "name": "CIFRANETOR 4.0",
   "short_name": "CIFRANETOR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#070d0c",
   "theme_color": "#07110f",
-  "description": "Cifra y descifra texto sin conexión.",
+  "description": "CIFRANETOR 4.0: cifra y descifra texto con una tabla fija de códigos.",
   "icons": [
     {
       "src": "icon.svg",

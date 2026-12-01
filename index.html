@@ -7,7 +7,7 @@
 <meta name="description" content="CIFRANETOR: cifra y descifra texto sin conexión.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<title>CIFRANETOR 3.2</title>
+<title>CIFRANETOR 4.0</title>
 <style>
 :root{color-scheme:dark;--bg:#070d0c;--panel:#111b19;--line:#263a35;--muted:#9aada7;--green:#39e879;--teal:#20cdbb;--white:#effaf5}
 *{box-sizing:border-box}
@@ -65,52 +65,62 @@ textarea:focus{border-color:var(--teal);box-shadow:0 0 0 2px #20cdbb22}
 <div class="actions"><button class="btn" id="clear">Borrar</button><button class="btn primary" id="convert">Cifrar mensaje</button></div>
 <div class="label" style="margin-top:16px"><span id="outputLabel">MENSAJE CIFRADO</span></div><div class="output" id="output" aria-live="polite">Aquí aparecerá el resultado.</div>
 <div class="actions"><button class="btn primary" id="copy">Copiar resultado</button><button class="btn" id="save">Guardar historial</button></div>
-<p class="hint" id="hint">Los espacios se representan con /. Los dígitos del 0 al 9 se mantienen como números.</p>
+<p class="hint" id="hint">Cada carácter, incluidos números y espacios, tiene un código fijo.</p>
 </section>
-<section id="adminPanel" class="panel" hidden><div class="adminhead"><div><h2>Tabla de equivalencias</h2><span class="badge">MODO ADMINISTRADOR</span></div><button class="btn" id="lockAdmin">Bloquear</button></div><p class="hint">Cada letra y signo tiene un código numérico único de dos cifras. Los dígitos 0–9 se conservan sin transformar.</p><div class="tablewrap"><div class="refgrid" id="refgrid"></div></div></section>
 <section class="panel"><div class="label"><span>HISTORIAL LOCAL</span><button class="btn" id="clearHistory" style="flex:0;padding:6px 10px;font-size:11px">Vaciar</button></div><div id="history" class="empty">Todavía no hay conversiones guardadas.</div></section>
-<div class="foot">CIFRANETOR 3.2 · Las conversiones permanecen en este dispositivo.</div>
+<div class="foot">CIFRANETOR 4.0 · Las conversiones permanecen en este dispositivo.</div>
 </main>
+
 <script>
-/* Tabla basada en la distribución de CIFRANETOR 2.0, corregida para que no existan códigos repetidos. */
-const letters={A:'11',B:'12',C:'13',D:'14',E:'15',F:'21',G:'22',H:'23',I:'24',J:'25',L:'31',M:'32',N:'33',O:'34',P:'35',Q:'41',R:'42',S:'43',T:'44',U:'45',V:'51',W:'52',X:'53',Y:'54',Z:'55',K:'56',Ñ:'57'};
-const punctuation={',':'61','.':'62','¿':'63','?':'64','¡':'65','!':'66',':':'67',';':'68','(':'69',')':'70','-':'71','_':'72','@':'73','#':'74','+':'75','=':'76','%':'77','&':'78',"'":'79','"':'80'};
-const reverse={}; for(const [ch,code] of Object.entries(letters)) reverse[code]=ch;
-for(const [ch,code] of Object.entries(punctuation)) reverse[code]=ch;
+/* CIFRANETOR 4.0: tabla fija de 112 caracteres y códigos únicos. */
+const TABLE={"A":"P23","B":"O75","C":"S55","D":"V32","E":"J55","F":"A51","G":"T54","H":"G72","I":"I76","J":"Q50","K":"H25","L":"R14","M":"E98","N":"F93","O":"B90","P":"U34","Q":"G08","R":"G24","S":"Q70","T":"I34","U":"I96","V":"N80","W":"G31","X":"Z08","Y":"W88","Z":"B84","a":"M39","b":"U63","c":"R72","d":"E46","e":"B71","f":"K24","g":"L76","h":"H29","i":"L27","j":"I59","k":"G34","l":"H81","m":"I77","n":"V30","o":"I75","p":"O63","q":"N95","r":"D35","s":"F60","t":"K89","u":"L75","v":"X60","w":"G41","x":"O13","y":"A65","z":"H55","Á":"H18","É":"Y94","Í":"L29","Ó":"E15","Ú":"R97","Ñ":"N77","Ü":"A15","á":"X13","é":"F85","í":"Z25","ó":"N26","ú":"B07","ñ":"T28","ü":"G37",".":"Y27",",":"J97",";":"T52",":":"Q05","!":"P91","¡":"F64","?":"P86","¿":"J04","...":"C92","'":"D23","\"":"K19","(":"H62",")":"D47","[":"D09","]":"R52","{":"R29","}":"I23","@":"M13","#":"F27","$":"G82","%":"T11","&":"O47","*":"W04","+":"S70","=":"O03","_":"Q28","-":"W50","/":"Z45","\\":"O98","<":"M64",">":"W24","|":"N66","~":"C90","^":"C53","`":"G13","0":"T57","1":"E78","2":"Y86","3":"W17","4":"I94","5":"P64","6":"X16","7":"P00","8":"F84","9":"J67"," ":"D65"};
+const REVERSE=Object.fromEntries(Object.entries(TABLE).map(([ch,code])=>[code,ch]));
 const $=id=>document.getElementById(id),input=$('input'),output=$('output');
 let mode='cipher';
-function norm(ch){if(ch==='ñ'||ch==='Ñ')return 'Ñ';return ch.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()}
-function enc(s){const out=[];for(const ch of [...s]){
- if(/[0-9]/.test(ch)){out.push(ch);continue}
- if(ch===' '||ch==='\n'||ch==='\r'||ch==='\t'){out.push('/');continue}
- const c=norm(ch);if(letters[c])out.push(letters[c]);else if(punctuation[ch])out.push(punctuation[ch]);else if(punctuation[c])out.push(punctuation[c]);else out.push(ch)
- }return out.join(' ')}
-function dec(s){const out=[];for(const t of s.trim().split(/\s+/).filter(Boolean)){
- if(t==='/'){out.push(' ');continue}
- if(reverse[t]){out.push(reverse[t]);continue}
- if(/^[0-9]$/.test(t)){out.push(t);continue}
- out.push(t)
- }return out.join('')}
-function convert(){output.textContent=mode==='cipher'?enc(input.value):dec(input.value);$('outputLabel').textContent=mode==='cipher'?'MENSAJE CIFRADO':'TEXTO DESCIFRADO'}
-function setMode(m){mode=m;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('inputLabel').textContent=m==='cipher'?'TEXTO ORIGINAL':'CÓDIGO CIFRADO';input.placeholder=m==='cipher'?'Escribe aquí tu mensaje…':'Introduce códigos separados por espacios…';$('convert').textContent=m==='cipher'?'Cifrar mensaje':'Descifrar mensaje';$('hint').textContent=m==='cipher'?'Los espacios se representan con /. Los dígitos del 0 al 9 se mantienen como números.':'Introduce los códigos separados por espacios. Los dígitos aparecen como números normales.';output.textContent='Aquí aparecerá el resultado.'}
+function encodeText(value){
+ const s=value.normalize('NFC'),tokens=[];
+ for(let i=0;i<s.length;){
+  if(s.startsWith('...',i)){tokens.push(TABLE['...']);i+=3;continue;}
+  const ch=String.fromCodePoint(s.codePointAt(i)),key=/\s/u.test(ch)?' ':ch;
+  if(!Object.prototype.hasOwnProperty.call(TABLE,key))throw new Error('Carácter no incluido en la tabla: '+ch);
+  tokens.push(TABLE[key]);i+=ch.length;
+ }
+ return tokens.join(' ');
+}
+function decodeText(value){
+ const tokens=value.trim().split(/\s+/).filter(Boolean),out=[];
+ for(const token of tokens){
+  if(!Object.prototype.hasOwnProperty.call(REVERSE,token))throw new Error('Código desconocido: '+token);
+  out.push(REVERSE[token]);
+ }
+ return out.join('');
+}
+function convert(){
+ try{output.textContent=mode==='cipher'?encodeText(input.value):decodeText(input.value);$('outputLabel').textContent=mode==='cipher'?'MENSAJE CIFRADO':'TEXTO DESCIFRADO';}
+ catch(e){output.textContent='Error: '+e.message;$('outputLabel').textContent='NO SE PUDO CONVERTIR';}
+}
+function setMode(m){
+ mode=m;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));
+ $('inputLabel').textContent=m==='cipher'?'TEXTO ORIGINAL':'CÓDIGO CIFRADO';
+ input.placeholder=m==='cipher'?'Escribe aquí tu mensaje…':'Introduce los códigos separados por espacios…';
+ $('convert').textContent=m==='cipher'?'Cifrar mensaje':'Descifrar mensaje';
+ $('hint').textContent=m==='cipher'?'Cada carácter tiene un código fijo de tres posiciones. Los códigos se separan con espacios.':'Introduce los códigos separados por espacios. Se utiliza la tabla fija CIFRANETOR 4.0.';
+ output.textContent='Aquí aparecerá el resultado.';
+}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
-function unlock(){ $('work').hidden=true;$('adminPanel').hidden=false;input.value='';updateCount()}
-function lock(){ $('adminPanel').hidden=true;$('work').hidden=false;setMode('cipher');input.value='';updateCount()}
-input.addEventListener('input',()=>{updateCount();if(input.value.trim().toLowerCase()==='/admin')unlock()});
-$('lockAdmin').onclick=lock;
-function updateCount(){$('counter').textContent=input.value.length+' caracteres'}
-function insert(t){const a=input.selectionStart,b=input.selectionEnd;input.setRangeText(t,a,b,'end');input.focus();updateCount()}
-$('keyboard').addEventListener('click',e=>{const k=e.target.dataset.key;if(!k)return;if(k==='BACK'){const a=input.selectionStart,b=input.selectionEnd;if(a===b&&a>0)input.setRangeText('',a-1,a,'end');else input.setRangeText('',a,b,'end')}else if(k==='CLEAR')input.value='';else insert(k);updateCount();input.focus()});
-$('expandKeyboard').onclick=()=>{$('compactKeys').hidden=true;$('fullKeys').hidden=false};
-$('collapseKeyboard').onclick=()=>{$('fullKeys').hidden=true;$('compactKeys').hidden=false};
-$('convert').onclick=convert;$('clear').onclick=()=>{input.value='';output.textContent='Aquí aparecerá el resultado.';updateCount();input.focus()};
-$('copy').onclick=async()=>{const t=output.textContent;if(t==='Aquí aparecerá el resultado.')return;try{await navigator.clipboard.writeText(t);$('copy').textContent='¡Copiado!';setTimeout(()=>$('copy').textContent='Copiar resultado',1200)}catch{const r=document.createRange();r.selectNodeContents(output);const s=getSelection();s.removeAllRanges();s.addRange(r)}};
-function getHistory(){try{return JSON.parse(localStorage.getItem('cifranetor-history-v32')||'[]')}catch{return []}}
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderHistory(){const h=getHistory();$('history').innerHTML=h.length?h.map(x=>`<div class="historyitem"><small>${x.mode==='cipher'?'CIFRADO':'DESCIFRADO'} · ${esc(x.date)}</small><b>${esc(x.input)}</b><div style="color:#70edbc;margin-top:4px">${esc(x.output)}</div></div>`).join(''):'Todavía no hay conversiones guardadas.'}
-$('save').onclick=()=>{if(output.textContent==='Aquí aparecerá el resultado.')return;const h=getHistory();h.unshift({mode,input:input.value,output:output.textContent,date:new Date().toLocaleString('es-ES')});localStorage.setItem('cifranetor-history-v32',JSON.stringify(h.slice(0,30)));renderHistory()};
-$('clearHistory').onclick=()=>{localStorage.removeItem('cifranetor-history-v32');renderHistory()};
-function addCell(label,code){const c=document.createElement('div');c.className='cell';const b=document.createElement('b'),s=document.createElement('span');b.textContent=label;s.textContent=code;c.append(b,s);$('refgrid').append(c)}
-Object.entries(letters).forEach(([k,v])=>addCell(k,v));Object.entries(punctuation).forEach(([k,v])=>addCell(k,v));for(let n=0;n<=9;n++)addCell(String(n),'Se conserva');addCell('Espacio','/');renderHistory();
+function updateCount(){$('counter').textContent=input.value.length+' caracteres';}
+function insert(t){const a=input.selectionStart,b=input.selectionEnd;input.setRangeText(t,a,b,'end');input.focus();updateCount();}
+$('keyboard').addEventListener('click',e=>{const k=e.target.dataset.key;if(!k)return;if(k==='BACK'){const a=input.selectionStart,b=input.selectionEnd;if(a===b&&a>0)input.setRangeText('',a-1,a,'end');else input.setRangeText('',a,b,'end');}else if(k==='CLEAR')input.value='';else insert(k);updateCount();input.focus();});
+$('expandKeyboard').onclick=()=>{$('compactKeys').hidden=true;$('fullKeys').hidden=false;};
+$('collapseKeyboard').onclick=()=>{$('fullKeys').hidden=true;$('compactKeys').hidden=false;};
+$('convert').onclick=convert;
+$('clear').onclick=()=>{input.value='';output.textContent='Aquí aparecerá el resultado.';updateCount();input.focus();};
+$('copy').onclick=async()=>{const t=output.textContent;if(t==='Aquí aparecerá el resultado.'||t.startsWith('Error:'))return;try{await navigator.clipboard.writeText(t);$('copy').textContent='¡Copiado!';setTimeout(()=>$('copy').textContent='Copiar resultado',1200);}catch{const r=document.createRange();r.selectNodeContents(output);const s=getSelection();s.removeAllRanges();s.addRange(r);}};
+function getHistory(){try{return JSON.parse(localStorage.getItem('cifranetor-history-v40')||'[]');}catch{return [];}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderHistory(){const h=getHistory();$('history').innerHTML=h.length?h.map(x=>`<div class="historyitem"><small>${x.mode==='cipher'?'CIFRADO':'DESCIFRADO'} · ${esc(x.date)}</small><b>${esc(x.input)}</b><div style="color:#70edbc;margin-top:4px">${esc(x.output)}</div></div>`).join(''):'Todavía no hay conversiones guardadas.';}
+$('save').onclick=()=>{if(output.textContent==='Aquí aparecerá el resultado.'||output.textContent.startsWith('Error:'))return;const h=getHistory();h.unshift({mode,input:input.value,output:output.textContent,date:new Date().toLocaleString('es-ES')});localStorage.setItem('cifranetor-history-v40',JSON.stringify(h.slice(0,30)));renderHistory();};
+$('clearHistory').onclick=()=>{localStorage.removeItem('cifranetor-history-v40');renderHistory();};
+renderHistory();
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script></body></html>
